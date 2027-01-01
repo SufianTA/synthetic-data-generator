@@ -1,0 +1,31 @@
+name: Test and publish paired-noise
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/paired-noise.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: github.repository == 'SufianTA/synthetic-data-generator' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the package and example
+        run: |
+          python3 -m unittest -v
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" -f Dockerfile -t ghcr.io/sufianta/paired-noise:0.1.0 .
+          docker run --rm --network none ghcr.io/sufianta/paired-noise:0.1.0 --example
+      - name: Publish the tested image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push ghcr.io/sufianta/paired-noise:0.1.0
